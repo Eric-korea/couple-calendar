@@ -559,6 +559,15 @@
     color: var(--text-sub);
   }
 
+  .event-range {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
   .event-title {
     font-size: 15px;
     font-weight: 700;
@@ -626,6 +635,12 @@
   textarea {
     resize: vertical;
     min-height: 60px;
+  }
+
+  .date-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
 
   .who-pick {
@@ -791,6 +806,17 @@
           <input id="titleInput" type="text" placeholder="예: 저녁 외식, 병원 예약" required maxlength="80">
         </div>
 
+        <div class="date-row">
+          <div>
+            <label class="field-label" for="startDateInput">시작일</label>
+            <input id="startDateInput" type="date" required>
+          </div>
+          <div>
+            <label class="field-label" for="endDateInput">종료일</label>
+            <input id="endDateInput" type="date" required>
+          </div>
+        </div>
+
         <div>
           <label class="field-label" for="timeInput">시간 (선택)</label>
           <input id="timeInput" type="time">
@@ -848,6 +874,8 @@
   const eventList = document.getElementById("eventList");
   const eventForm = document.getElementById("eventForm");
   const titleInput = document.getElementById("titleInput");
+  const startDateInput = document.getElementById("startDateInput");
+  const endDateInput = document.getElementById("endDateInput");
   const timeInput = document.getElementById("timeInput");
   const memoInput = document.getElementById("memoInput");
   const openAddBtn = document.getElementById("openAddBtn");
@@ -857,6 +885,26 @@
 
   function fmtDate(y, m, d) {
     return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  function eachDateInRange(startStr, endStr, fn) {
+    if (!startStr) return;
+    const end = endStr && endStr >= startStr ? endStr : startStr;
+    const [sy, sm, sd] = startStr.split("-").map(Number);
+    const [ey, em, ed] = end.split("-").map(Number);
+    const cur = new Date(sy, sm - 1, sd);
+    const last = new Date(ey, em - 1, ed);
+    let guard = 0;
+    while (cur <= last && guard < 366) {
+      fn(fmtDate(cur.getFullYear(), cur.getMonth() + 1, cur.getDate()));
+      cur.setDate(cur.getDate() + 1);
+      guard += 1;
+    }
+  }
+
+  function shortDateLabel(dateStr) {
+    const [, m, d] = dateStr.split("-").map(Number);
+    return `${m}/${d}`;
   }
 
   function loadSession() {
@@ -1013,8 +1061,10 @@
     const events = filteredEvents(allEvents);
     const byDate = {};
     for (const ev of events) {
-      if (!byDate[ev.date]) byDate[ev.date] = [];
-      byDate[ev.date].push(ev);
+      eachDateInRange(ev.date, ev.end_date, (dStr) => {
+        if (!byDate[dStr]) byDate[dStr] = [];
+        byDate[dStr].push(ev);
+      });
     }
 
     daysGrid.textContent = "";
@@ -1091,7 +1141,10 @@
     const dow = WEEK_KO[new Date(y, m - 1, d).getDay()];
     detailDate.textContent = `${m}월 ${d}일 (${dow})`;
 
-    const events = filteredEvents(allEvents).filter(e => e.date === selectedDate);
+    const events = filteredEvents(allEvents).filter(e => {
+      const end = e.end_date && e.end_date >= e.date ? e.end_date : e.date;
+      return e.date <= selectedDate && selectedDate <= end;
+    });
     eventList.textContent = "";
 
     if (events.length === 0) {
@@ -1117,6 +1170,13 @@
       badge.className = `badge ${whoKey}`;
       badge.textContent = WHO_LABEL[whoKey];
       meta.appendChild(badge);
+
+      if (ev.end_date && ev.end_date > ev.date) {
+        const rng = document.createElement("span");
+        rng.className = "event-range";
+        rng.textContent = `${shortDateLabel(ev.date)} ~ ${shortDateLabel(ev.end_date)}`;
+        meta.appendChild(rng);
+      }
 
       if (ev.time) {
         const tm = document.createElement("span");
@@ -1192,6 +1252,9 @@
     pendingDeleteId = null;
     setWhoPick("both");
     titleInput.value = "";
+    startDateInput.value = selectedDate;
+    endDateInput.value = selectedDate;
+    endDateInput.min = selectedDate;
     timeInput.value = "";
     memoInput.value = "";
     eventForm.classList.add("open");
@@ -1203,6 +1266,11 @@
     pendingDeleteId = null;
     setWhoPick(WHO_LABEL[ev.who] ? ev.who : "both");
     titleInput.value = ev.title || "";
+    const s = ev.date || selectedDate;
+    const e = ev.end_date && ev.end_date >= s ? ev.end_date : s;
+    startDateInput.value = s;
+    endDateInput.value = e;
+    endDateInput.min = s;
     timeInput.value = ev.time || "";
     memoInput.value = ev.memo || "";
     eventForm.classList.add("open");
@@ -1296,13 +1364,25 @@
   openAddBtn.addEventListener("click", openAdd);
   document.getElementById("cancelFormBtn").addEventListener("click", closeForm);
 
+  startDateInput.addEventListener("change", () => {
+    if (!startDateInput.value) return;
+    endDateInput.min = startDateInput.value;
+    if (!endDateInput.value || endDateInput.value < startDateInput.value) {
+      endDateInput.value = startDateInput.value;
+    }
+  });
+
   eventForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const title = titleInput.value.trim();
     if (!title) return;
+    const startDate = startDateInput.value || selectedDate;
+    const rawEnd = endDateInput.value || startDate;
+    const endDate = rawEnd >= startDate ? rawEnd : startDate;
     saveFormBtn.disabled = true;
     const payload = {
-      date: selectedDate,
+      date: startDate,
+      end_date: endDate > startDate ? endDate : null,
       time: timeInput.value || "",
       title,
       who: formWho,
@@ -1314,6 +1394,10 @@
       } else {
         await insertEvent(payload);
       }
+      selectedDate = startDate;
+      const [sy, sm] = startDate.split("-").map(Number);
+      viewYear = sy;
+      viewMonth = sm;
       closeForm();
       await fetchEvents();
     } catch (_) {
