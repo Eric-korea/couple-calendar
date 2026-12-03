@@ -451,10 +451,23 @@
 
   .day.sun .day-num { color: var(--sun); }
   .day.sat .day-num { color: var(--sat); }
+  .day.holiday .day-num { color: var(--sun); }
 
   .day.today .day-num {
     background: var(--accent);
     color: #fff;
+  }
+
+  .holiday-tag {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--sun);
+    line-height: 1.1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: -0.03em;
   }
 
   .dots {
@@ -483,10 +496,26 @@
     margin-bottom: 12px;
   }
 
+  .detail-date-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
   .detail-date {
     font-size: 17px;
     font-weight: 700;
     letter-spacing: -0.02em;
+  }
+
+  .detail-holiday {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--sun);
+    background: var(--danger-soft);
+    padding: 3px 8px;
+    border-radius: 999px;
   }
 
   .add-btn {
@@ -785,7 +814,10 @@
 
     <section class="card">
       <div class="detail-header">
-        <div class="detail-date" id="detailDate"></div>
+        <div class="detail-date-wrap">
+          <div class="detail-date" id="detailDate"></div>
+          <span class="detail-holiday hidden" id="detailHoliday"></span>
+        </div>
         <button class="add-btn" id="openAddBtn" type="button">+ 일정 추가</button>
       </div>
 
@@ -871,6 +903,7 @@
   const monthTitle = document.getElementById("monthTitle");
   const daysGrid = document.getElementById("daysGrid");
   const detailDate = document.getElementById("detailDate");
+  const detailHoliday = document.getElementById("detailHoliday");
   const eventList = document.getElementById("eventList");
   const eventForm = document.getElementById("eventForm");
   const titleInput = document.getElementById("titleInput");
@@ -1056,6 +1089,79 @@
     return events.filter(e => e.who === filterWho);
   }
 
+  const HOLIDAYS = {
+    "2026-01-01": ["신정", "신정"],
+    "2026-02-16": ["설연휴", "설날 연휴"],
+    "2026-02-17": ["설날", "설날"],
+    "2026-02-18": ["설연휴", "설날 연휴"],
+    "2026-03-01": ["삼일절", "삼일절"],
+    "2026-03-02": ["대체공휴일", "삼일절 대체공휴일"],
+    "2026-05-01": ["노동절", "노동절"],
+    "2026-05-05": ["어린이날", "어린이날"],
+    "2026-05-24": ["부처님오신날", "부처님오신날"],
+    "2026-05-25": ["대체공휴일", "부처님오신날 대체공휴일"],
+    "2026-06-03": ["지방선거", "제9회 전국동시지방선거"],
+    "2026-06-06": ["현충일", "현충일"],
+    "2026-07-17": ["제헌절", "제헌절"],
+    "2026-08-15": ["광복절", "광복절"],
+    "2026-08-17": ["대체공휴일", "광복절 대체공휴일"],
+    "2026-09-24": ["추석연휴", "추석 연휴"],
+    "2026-09-25": ["추석", "추석"],
+    "2026-09-26": ["추석연휴", "추석 연휴"],
+    "2026-10-03": ["개천절", "개천절"],
+    "2026-10-05": ["대체공휴일", "개천절 대체공휴일"],
+    "2026-10-09": ["한글날", "한글날"],
+    "2026-12-25": ["성탄절", "성탄절"],
+    "2027-01-01": ["신정", "신정"],
+    "2027-02-06": ["설연휴", "설날 연휴"],
+    "2027-02-07": ["설날", "설날"],
+    "2027-02-08": ["설연휴", "설날 연휴"],
+    "2027-02-09": ["대체공휴일", "설날 대체공휴일"],
+    "2027-03-01": ["삼일절", "삼일절"],
+    "2027-05-01": ["노동절", "노동절"],
+    "2027-05-03": ["대체공휴일", "노동절 대체공휴일"],
+    "2027-05-05": ["어린이날", "어린이날"],
+    "2027-05-13": ["부처님오신날", "부처님오신날"],
+    "2027-06-06": ["현충일", "현충일"],
+    "2027-07-17": ["제헌절", "제헌절"],
+    "2027-07-19": ["대체공휴일", "제헌절 대체공휴일"],
+    "2027-08-15": ["광복절", "광복절"],
+    "2027-08-16": ["대체공휴일", "광복절 대체공휴일"],
+    "2027-09-14": ["추석연휴", "추석 연휴"],
+    "2027-09-15": ["추석", "추석"],
+    "2027-09-16": ["추석연휴", "추석 연휴"],
+    "2027-10-03": ["개천절", "개천절"],
+    "2027-10-04": ["대체공휴일", "개천절 대체공휴일"],
+    "2027-10-09": ["한글날", "한글날"],
+    "2027-10-11": ["대체공휴일", "한글날 대체공휴일"],
+    "2027-12-25": ["성탄절", "성탄절"],
+    "2027-12-27": ["대체공휴일", "성탄절 대체공휴일"]
+  };
+
+  const FIXED_HOLIDAYS = {
+    "01-01": "신정",
+    "03-01": "삼일절",
+    "05-01": "노동절",
+    "05-05": "어린이날",
+    "06-06": "현충일",
+    "07-17": "제헌절",
+    "08-15": "광복절",
+    "10-03": "개천절",
+    "10-09": "한글날",
+    "12-25": "성탄절"
+  };
+
+  function getHoliday(dateStr) {
+    const exact = HOLIDAYS[dateStr];
+    if (exact) return { short: exact[0], full: exact[1] };
+    const year = Number(dateStr.slice(0, 4));
+    if (year !== 2026 && year !== 2027) {
+      const fixed = FIXED_HOLIDAYS[dateStr.slice(5)];
+      if (fixed) return { short: fixed, full: fixed };
+    }
+    return null;
+  }
+
   function renderCalendar() {
     monthTitle.textContent = `${viewYear}년 ${viewMonth}월`;
     const events = filteredEvents(allEvents);
@@ -1097,12 +1203,15 @@
       const dateStr = fmtDate(y, m, d);
       const dow = i % 7;
 
+      const hol = getHoliday(dateStr);
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "day";
       if (isOther) btn.classList.add("other");
       if (dow === 0) btn.classList.add("sun");
       if (dow === 6) btn.classList.add("sat");
+      if (hol) btn.classList.add("holiday");
       if (dateStr === todayStr) btn.classList.add("today");
       if (dateStr === selectedDate) btn.classList.add("selected");
 
@@ -1110,6 +1219,13 @@
       num.className = "day-num";
       num.textContent = String(d);
       btn.appendChild(num);
+
+      if (hol) {
+        const htag = document.createElement("div");
+        htag.className = "holiday-tag";
+        htag.textContent = hol.short;
+        btn.appendChild(htag);
+      }
 
       const dots = document.createElement("div");
       dots.className = "dots";
@@ -1140,6 +1256,14 @@
     const [y, m, d] = selectedDate.split("-").map(Number);
     const dow = WEEK_KO[new Date(y, m - 1, d).getDay()];
     detailDate.textContent = `${m}월 ${d}일 (${dow})`;
+    const hol = getHoliday(selectedDate);
+    if (hol) {
+      detailHoliday.textContent = hol.full;
+      detailHoliday.classList.remove("hidden");
+    } else {
+      detailHoliday.textContent = "";
+      detailHoliday.classList.add("hidden");
+    }
 
     const events = filteredEvents(allEvents).filter(e => {
       const end = e.end_date && e.end_date >= e.date ? e.end_date : e.date;
