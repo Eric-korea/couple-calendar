@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>우리 부부 공유 캘린더</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-2: #f1f3f5;
+    --text: #191f28;
+    --text-sub: #6b7684;
+    --border: #e5e8eb;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+
+    --me: #2563eb;
+    --me-soft: #eff6ff;
+    --me-border: #93c5fd;
+
+    --wife: #e03131;
+    --wife-soft: #fff5f5;
+    --wife-border: #ffa8a8;
+
+    --both: #d97706;
+    --both-dot: #facc15;
+    --both-soft: #fefce8;
+    --both-border: #fde047;
+
+    --danger: #e03131;
+    --danger-soft: #fff5f5;
+    --sun: #e03131;
+    --sat: #2563eb;
+    --shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111317;
+      --surface: #1b1e24;
+      --surface-2: #252a32;
+      --text: #f3f4f6;
+      --text-sub: #9ca3af;
+      --border: #2d333d;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+
+      --me: #60a5fa;
+      --me-soft: rgba(96, 165, 250, 0.16);
+      --me-border: rgba(96, 165, 250, 0.45);
+
+      --wife: #ff6b6b;
+      --wife-soft: rgba(255, 107, 107, 0.16);
+      --wife-border: rgba(255, 107, 107, 0.45);
+
+      --both: #facc15;
+      --both-dot: #facc15;
+      --both-soft: rgba(250, 204, 21, 0.16);
+      --both-border: rgba(250, 204, 21, 0.45);
+
+      --danger: #ff6b6b;
+      --danger-soft: rgba(255, 107, 107, 0.16);
+      --sun: #ff6b6b;
+      --sat: #60a5fa;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .hero {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .hero-img-wrap {
+    position: relative;
+    width: 100%;
+    height: 185px;
+    background: #1f2937;
+    overflow: hidden;
+  }
+
+  @media (min-width: 760px) {
+    .hero-img-wrap {
+      height: 220px;
+    }
+  }
+
+  .hero-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 28%;
+    display: block;
+    transition: opacity 0.25s ease;
+  }
+
+  .hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.12) 55%, rgba(0,0,0,0.05) 100%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 14px 16px;
+    gap: 10px;
+  }
+
+  .hero-title {
+    color: #fff;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.35);
+  }
+
+  .hero-sub {
+    color: rgba(255,255,255,0.88);
+    font-size: 12px;
+    font-weight: 500;
+    margin-top: 2px;
+  }
+
+  .photo-thumbs {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .thumb-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid rgba(255,255,255,0.45);
+    background: #000;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .thumb-btn.active {
+    border-color: #facc15;
+    transform: scale(1.07);
+  }
+
+  .thumb-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  @media (min-width: 760px) {
+    .app {
+      grid-template-columns: 1.15fr 0.85fr;
+      align-items: start;
+    }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  .month-title {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .nav-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: inherit;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .today-btn {
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  .filter-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .filter-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--surface-2);
+    color: var(--text-sub);
+    border: 1.5px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .chip .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+  }
+
+  .swatch.me { background: var(--me); }
+  .swatch.wife { background: var(--wife); }
+  .swatch.both { background: var(--both-dot); }
+
+  .chip.active[data-who="all"] {
+    background: var(--text);
+    color: var(--surface);
+  }
+  .chip.active[data-who="both"] {
+    background: var(--both-soft);
+    color: var(--both);
+    border-color: var(--both-border);
+  }
+  .chip.active[data-who="me"] {
+    background: var(--me-soft);
+    color: var(--me);
+    border-color: var(--me-border);
+  }
+  .chip.active[data-who="wife"] {
+    background: var(--wife-soft);
+    color: var(--wife);
+    border-color: var(--wife-border);
+  }
+
+  .sync-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+
+  .weekdays, .days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+
+  .weekdays div {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    padding: 4px 0 6px;
+  }
+
+  .weekdays div:first-child { color: var(--sun); }
+  .weekdays div:last-child { color: var(--sat); }
+
+  .day {
+    min-height: 54px;
+    border-radius: 12px;
+    padding: 6px 3px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: 1.5px solid transparent;
+  }
+
+  .day.other {
+    opacity: 0.35;
+  }
+
+  .day.selected {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .day-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .day.sun .day-num { color: var(--sun); }
+  .day.sat .day-num { color: var(--sat); }
+
+  .day.today .day-num {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .dots {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-height: 7px;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+  }
+
+  .dot.me { background: var(--me); }
+  .dot.wife { background: var(--wife); }
+  .dot.both { background: var(--both-dot); box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
+
+  .detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .detail-date {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .add-btn {
+    padding: 8px 13px;
+    border-radius: 11px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .empty {
+    text-align: center;
+    padding: 26px 12px;
+    color: var(--text-sub);
+    font-size: 14px;
+    background: var(--surface-2);
+    border-radius: 14px;
+  }
+
+  .event-item {
+    border: 1px solid var(--border);
+    border-left-width: 5px;
+    border-radius: 14px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--surface);
+  }
+
+  .event-item.me { border-left-color: var(--me); }
+  .event-item.wife { border-left-color: var(--wife); }
+  .event-item.both { border-left-color: var(--both-dot); }
+
+  .event-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .event-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  .badge.me { background: var(--me-soft); color: var(--me); }
+  .badge.wife { background: var(--wife-soft); color: var(--wife); }
+  .badge.both { background: var(--both-soft); color: var(--both); border: 1px solid var(--both-border); }
+
+  .event-time {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  .event-title {
+    font-size: 15px;
+    font-weight: 700;
+    word-break: break-word;
+  }
+
+  .event-memo {
+    font-size: 13px;
+    color: var(--text-sub);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .event-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mini-btn {
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--surface-2);
+    color: var(--text-sub);
+  }
+
+  .mini-btn.danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .form-box {
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .form-box.open {
+    display: flex;
+  }
+
+  .field-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  input, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 60px;
+  }
+
+  .who-pick {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .who-opt {
+    padding: 9px 6px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-sub);
+    font-size: 13px;
+    font-weight: 700;
+    border: 1.5px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .who-opt.active[data-val="both"] { background: var(--both-soft); color: var(--both); border-color: var(--both-border); }
+  .who-opt.active[data-val="me"] { background: var(--me-soft); color: var(--me); border-color: var(--me-border); }
+  .who-opt.active[data-val="wife"] { background: var(--wife-soft); color: var(--wife); border-color: var(--wife-border); }
+
+  .form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .btn-secondary {
+    flex: 1;
+    padding: 11px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .btn-primary {
+    flex: 1.4;
+    padding: 11px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+  }
+
+  .error-banner {
+    display: none;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .error-banner.show {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="hero-img-wrap">
+      <img class="hero-img" id="heroImg" src="photos/beach.jpg" alt="우리 사진">
+      <div class="hero-overlay">
+        <div>
+          <div class="hero-title">우리 부부 공유 캘린더</div>
+          <div class="hero-sub">병웅(파랑) · 아내(빨강) · 공동일정(노랑)</div>
+        </div>
+        <div class="photo-thumbs" id="photoThumbs">
+          <button type="button" class="thumb-btn active" data-src="photos/beach.jpg" aria-label="바다 사진">
+            <img src="photos/beach.jpg" alt="바다 사진">
+          </button>
+          <button type="button" class="thumb-btn" data-src="photos/photoism.jpg" aria-label="포토이즘 사진">
+            <img src="photos/photoism.jpg" alt="포토이즘 사진">
+          </button>
+          <button type="button" class="thumb-btn" data-src="photos/wedding.jpg" aria-label="결혼식 사진">
+            <img src="photos/wedding.jpg" alt="결혼식 사진">
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="app">
+    <section class="card">
+      <div class="cal-header">
+        <div class="month-title" id="monthTitle"></div>
+        <div class="nav-group">
+          <button class="today-btn" id="todayBtn" type="button">오늘</button>
+          <button class="icon-btn" id="prevBtn" type="button" aria-label="이전 달">‹</button>
+          <button class="icon-btn" id="nextBtn" type="button" aria-label="다음 달">›</button>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <div class="filter-chips" id="filterRow">
+          <button class="chip active" data-who="all" type="button">전체</button>
+          <button class="chip" data-who="me" type="button"><span class="swatch me"></span>병웅</button>
+          <button class="chip" data-who="wife" type="button"><span class="swatch wife"></span>아내</button>
+          <button class="chip" data-who="both" type="button"><span class="swatch both"></span>공동</button>
+        </div>
+        <button class="sync-pill" id="syncPill" type="button">동기화 중…</button>
+      </div>
+
+      <div class="weekdays">
+        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+      </div>
+      <div class="days" id="daysGrid"></div>
+    </section>
+
+    <section class="card">
+      <div class="detail-header">
+        <div class="detail-date" id="detailDate"></div>
+        <button class="add-btn" id="openAddBtn" type="button">+ 일정 추가</button>
+      </div>
+
+      <div class="event-list" id="eventList"></div>
+
+      <form class="form-box" id="eventForm">
+        <div>
+          <span class="field-label">누구 일정인가요?</span>
+          <div class="who-pick" id="whoPick">
+            <button type="button" class="who-opt active" data-val="both"><span class="swatch both"></span>공동</button>
+            <button type="button" class="who-opt" data-val="me"><span class="swatch me"></span>병웅</button>
+            <button type="button" class="who-opt" data-val="wife"><span class="swatch wife"></span>아내</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="titleInput">일정 제목</label>
+          <input id="titleInput" type="text" placeholder="예: 저녁 외식, 병원 예약" required maxlength="80">
+        </div>
+
+        <div>
+          <label class="field-label" for="timeInput">시간 (선택)</label>
+          <input id="timeInput" type="time">
+        </div>
+
+        <div>
+          <label class="field-label" for="memoInput">메모 (선택)</label>
+          <textarea id="memoInput" placeholder="장소나 챙길 것 등" maxlength="300"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-secondary" id="cancelFormBtn" type="button">취소</button>
+          <button class="btn-primary" id="saveFormBtn" type="submit">저장</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SUPABASE_URL = "https://jhlkacdddxirtvdjzqrv.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_8YZC1KgyFw-fJJo3--4VsQ_lv4V-iFt";
+  const REST_ENDPOINT = `${SUPABASE_URL}/rest/v1/calendar_events`;
+
+  const WHO_LABEL = { both: "공동", me: "병웅", wife: "아내" };
+  const WEEK_KO = ["일", "월", "화", "수", "목", "금", "토"];
+
+  const now = new Date();
+  const todayStr = fmtDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+  let viewYear = now.getFullYear();
+  let viewMonth = now.getMonth() + 1;
+  let selectedDate = todayStr;
+  let filterWho = "all";
+  let editingId = null;
+  let formWho = "both";
+  let pendingDeleteId = null;
+  let allEvents = [];
+
+  const heroImg = document.getElementById("heroImg");
+  const monthTitle = document.getElementById("monthTitle");
+  const daysGrid = document.getElementById("daysGrid");
+  const detailDate = document.getElementById("detailDate");
+  const eventList = document.getElementById("eventList");
+  const eventForm = document.getElementById("eventForm");
+  const titleInput = document.getElementById("titleInput");
+  const timeInput = document.getElementById("timeInput");
+  const memoInput = document.getElementById("memoInput");
+  const openAddBtn = document.getElementById("openAddBtn");
+  const saveFormBtn = document.getElementById("saveFormBtn");
+  const syncPill = document.getElementById("syncPill");
+  const errorBanner = document.getElementById("errorBanner");
+
+  function fmtDate(y, m, d) {
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  function showError(msg) {
+    if (!msg) {
+      errorBanner.classList.remove("show");
+      errorBanner.textContent = "";
+      return;
+    }
+    errorBanner.textContent = msg;
+    errorBanner.classList.add("show");
+  }
+
+  function headers(extra = {}) {
+    return {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json",
+      ...extra
+    };
+  }
+
+  async function fetchEvents() {
+    syncPill.textContent = "불러오는 중…";
+    try {
+      const res = await fetch(`${REST_ENDPOINT}?select=*&order=time.asc,id.asc`, {
+        headers: headers()
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      allEvents = Array.isArray(rows) ? rows : [];
+      allEvents.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+      showError("");
+      syncPill.textContent = "실시간 동기화됨 ↻";
+      render();
+    } catch (err) {
+      syncPill.textContent = "연결 확인 필요 ↻";
+      showError("일정을 불러오지 못했어요. 새로고침을 눌러 다시 시도해 주세요.");
+    }
+  }
+
+  async function insertEvent(payload) {
+    const res = await fetch(REST_ENDPOINT, {
+      method: "POST",
+      headers: headers({ Prefer: "return=representation" }),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function updateEvent(id, payload) {
+    const res = await fetch(`${REST_ENDPOINT}?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: headers({ Prefer: "return=representation" }),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function deleteEvent(id) {
+    const res = await fetch(`${REST_ENDPOINT}?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: headers()
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  }
+
+  function filteredEvents(events) {
+    if (filterWho === "all") return events;
+    return events.filter(e => e.who === filterWho);
+  }
+
+  function renderCalendar() {
+    monthTitle.textContent = `${viewYear}년 ${viewMonth}월`;
+    const events = filteredEvents(allEvents);
+    const byDate = {};
+    for (const ev of events) {
+      if (!byDate[ev.date]) byDate[ev.date] = [];
+      byDate[ev.date].push(ev);
+    }
+
+    daysGrid.textContent = "";
+    const firstDay = new Date(viewYear, viewMonth - 1, 1);
+    const startDow = firstDay.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+    const prevMonthDays = new Date(viewYear, viewMonth - 1, 0).getDate();
+    const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+
+    for (let i = 0; i < totalCells; i++) {
+      let y = viewYear;
+      let m = viewMonth;
+      let d;
+      let isOther = false;
+
+      if (i < startDow) {
+        d = prevMonthDays - startDow + 1 + i;
+        m -= 1;
+        if (m < 1) { m = 12; y -= 1; }
+        isOther = true;
+      } else if (i >= startDow + daysInMonth) {
+        d = i - (startDow + daysInMonth) + 1;
+        m += 1;
+        if (m > 12) { m = 1; y += 1; }
+        isOther = true;
+      } else {
+        d = i - startDow + 1;
+      }
+
+      const dateStr = fmtDate(y, m, d);
+      const dow = i % 7;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "day";
+      if (isOther) btn.classList.add("other");
+      if (dow === 0) btn.classList.add("sun");
+      if (dow === 6) btn.classList.add("sat");
+      if (dateStr === todayStr) btn.classList.add("today");
+      if (dateStr === selectedDate) btn.classList.add("selected");
+
+      const num = document.createElement("div");
+      num.className = "day-num";
+      num.textContent = String(d);
+      btn.appendChild(num);
+
+      const dots = document.createElement("div");
+      dots.className = "dots";
+      const dayEvents = byDate[dateStr] || [];
+      for (const ev of dayEvents.slice(0, 4)) {
+        const dot = document.createElement("span");
+        dot.className = `dot ${WHO_LABEL[ev.who] ? ev.who : "both"}`;
+        dots.appendChild(dot);
+      }
+      btn.appendChild(dots);
+
+      btn.addEventListener("click", () => {
+        selectedDate = dateStr;
+        if (isOther) {
+          viewYear = y;
+          viewMonth = m;
+        }
+        pendingDeleteId = null;
+        closeForm();
+        render();
+      });
+
+      daysGrid.appendChild(btn);
+    }
+  }
+
+  function renderDetail() {
+    const [y, m, d] = selectedDate.split("-").map(Number);
+    const dow = WEEK_KO[new Date(y, m - 1, d).getDay()];
+    detailDate.textContent = `${m}월 ${d}일 (${dow})`;
+
+    const events = filteredEvents(allEvents).filter(e => e.date === selectedDate);
+    eventList.textContent = "";
+
+    if (events.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "등록된 일정이 없어요. 오른쪽 위 버튼으로 추가해 보세요.";
+      eventList.appendChild(empty);
+      return;
+    }
+
+    for (const ev of events) {
+      const whoKey = WHO_LABEL[ev.who] ? ev.who : "both";
+      const item = document.createElement("div");
+      item.className = `event-item ${whoKey}`;
+
+      const top = document.createElement("div");
+      top.className = "event-top";
+
+      const meta = document.createElement("div");
+      meta.className = "event-meta";
+
+      const badge = document.createElement("span");
+      badge.className = `badge ${whoKey}`;
+      badge.textContent = WHO_LABEL[whoKey];
+      meta.appendChild(badge);
+
+      if (ev.time) {
+        const tm = document.createElement("span");
+        tm.className = "event-time";
+        tm.textContent = ev.time;
+        meta.appendChild(tm);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "event-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "mini-btn";
+      editBtn.textContent = "수정";
+      editBtn.addEventListener("click", () => openEdit(ev));
+      actions.appendChild(editBtn);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "mini-btn danger";
+      if (pendingDeleteId === ev.id) {
+        delBtn.textContent = "진짜 삭제";
+        delBtn.addEventListener("click", async () => {
+          delBtn.disabled = true;
+          try {
+            await deleteEvent(ev.id);
+            pendingDeleteId = null;
+            await fetchEvents();
+          } catch (_) {
+            showError("삭제하지 못했어요. 다시 시도해 주세요.");
+            delBtn.disabled = false;
+          }
+        });
+      } else {
+        delBtn.textContent = "삭제";
+        delBtn.addEventListener("click", () => {
+          pendingDeleteId = ev.id;
+          renderDetail();
+        });
+      }
+      actions.appendChild(delBtn);
+
+      top.appendChild(meta);
+      top.appendChild(actions);
+      item.appendChild(top);
+
+      const title = document.createElement("div");
+      title.className = "event-title";
+      title.textContent = ev.title;
+      item.appendChild(title);
+
+      if (ev.memo) {
+        const memo = document.createElement("div");
+        memo.className = "event-memo";
+        memo.textContent = ev.memo;
+        item.appendChild(memo);
+      }
+
+      eventList.appendChild(item);
+    }
+  }
+
+  function setWhoPick(val) {
+    formWho = val;
+    document.querySelectorAll("#whoPick .who-opt").forEach(b => {
+      b.classList.toggle("active", b.dataset.val === val);
+    });
+  }
+
+  function openAdd() {
+    editingId = null;
+    pendingDeleteId = null;
+    setWhoPick("both");
+    titleInput.value = "";
+    timeInput.value = "";
+    memoInput.value = "";
+    eventForm.classList.add("open");
+    titleInput.focus();
+  }
+
+  function openEdit(ev) {
+    editingId = ev.id;
+    pendingDeleteId = null;
+    setWhoPick(WHO_LABEL[ev.who] ? ev.who : "both");
+    titleInput.value = ev.title || "";
+    timeInput.value = ev.time || "";
+    memoInput.value = ev.memo || "";
+    eventForm.classList.add("open");
+    titleInput.focus();
+  }
+
+  function closeForm() {
+    editingId = null;
+    eventForm.classList.remove("open");
+  }
+
+  function render() {
+    renderCalendar();
+    renderDetail();
+  }
+
+  // Cover photo switcher (saved per device)
+  const savedCover = localStorage.getItem("couple_cover_photo");
+  if (savedCover) {
+    const match = document.querySelector(`.thumb-btn[data-src="${CSS.escape(savedCover)}"]`);
+    if (match) {
+      heroImg.src = savedCover;
+      document.querySelectorAll(".thumb-btn").forEach(b => b.classList.remove("active"));
+      match.classList.add("active");
+    }
+  }
+
+  document.querySelectorAll("#photoThumbs .thumb-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const src = btn.dataset.src;
+      heroImg.src = src;
+      localStorage.setItem("couple_cover_photo", src);
+      document.querySelectorAll("#photoThumbs .thumb-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  document.getElementById("prevBtn").addEventListener("click", () => {
+    viewMonth -= 1;
+    if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; }
+    render();
+  });
+
+  document.getElementById("nextBtn").addEventListener("click", () => {
+    viewMonth += 1;
+    if (viewMonth > 12) { viewMonth = 1; viewYear += 1; }
+    render();
+  });
+
+  document.getElementById("todayBtn").addEventListener("click", () => {
+    viewYear = now.getFullYear();
+    viewMonth = now.getMonth() + 1;
+    selectedDate = todayStr;
+    render();
+  });
+
+  syncPill.addEventListener("click", fetchEvents);
+
+  document.querySelectorAll("#filterRow .chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      filterWho = chip.dataset.who;
+      document.querySelectorAll("#filterRow .chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      render();
+    });
+  });
+
+  document.querySelectorAll("#whoPick .who-opt").forEach(btn => {
+    btn.addEventListener("click", () => setWhoPick(btn.dataset.val));
+  });
+
+  openAddBtn.addEventListener("click", openAdd);
+  document.getElementById("cancelFormBtn").addEventListener("click", closeForm);
+
+  eventForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = titleInput.value.trim();
+    if (!title) return;
+    saveFormBtn.disabled = true;
+    const payload = {
+      date: selectedDate,
+      time: timeInput.value || "",
+      title,
+      who: formWho,
+      memo: memoInput.value.trim()
+    };
+    try {
+      if (editingId) {
+        await updateEvent(editingId, payload);
+      } else {
+        await insertEvent(payload);
+      }
+      closeForm();
+      await fetchEvents();
+    } catch (_) {
+      showError("일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      saveFormBtn.disabled = false;
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      fetchEvents();
+    }
+  });
+
+  render();
+  fetchEvents();
+})();
+</script>
+</body>
+</html>
