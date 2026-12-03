@@ -83,12 +83,72 @@
     padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
   }
 
+  .lock-screen {
+    min-height: calc(100dvh - 50px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lock-card {
+    width: 100%;
+    max-width: 360px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 26px 22px;
+    box-shadow: var(--shadow);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .lock-icon {
+    font-size: 34px;
+  }
+
+  .lock-title {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .lock-sub {
+    font-size: 13px;
+    color: var(--text-sub);
+  }
+
+  .lock-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lock-input {
+    text-align: center;
+    font-size: 20px;
+    letter-spacing: 0.25em;
+    font-weight: 700;
+  }
+
+  .lock-err {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--danger);
+    min-height: 18px;
+  }
+
   .wrap {
     max-width: 980px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: 14px;
+  }
+
+  .hidden {
+    display: none !important;
   }
 
   .hero {
@@ -147,6 +207,23 @@
     font-size: 12px;
     font-weight: 500;
     margin-top: 2px;
+  }
+
+  .hero-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .lock-btn {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.45);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    backdrop-filter: blur(6px);
   }
 
   .photo-thumbs {
@@ -616,7 +693,21 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-icon">🔒</div>
+    <div class="lock-title">우리 부부 공유 캘린더</div>
+    <div class="lock-sub">비밀번호를 입력하면 일정이 열려요</div>
+    <form class="lock-form" id="lockForm">
+      <input class="lock-input" id="pinInput" type="password" inputmode="numeric" placeholder="••••••" autocomplete="off" required>
+      <div class="lock-err" id="lockErr"></div>
+      <button class="btn-primary" id="unlockBtn" type="submit">열기</button>
+    </form>
+  </div>
+</div>
+
+<div class="wrap hidden" id="mainWrap">
   <section class="hero">
     <div class="hero-img-wrap">
       <img class="hero-img" id="heroImg" src="photos/beach.jpg" alt="우리 사진">
@@ -625,16 +716,19 @@
           <div class="hero-title">우리 부부 공유 캘린더</div>
           <div class="hero-sub">병웅(파랑) · 아내(빨강) · 공동일정(노랑)</div>
         </div>
-        <div class="photo-thumbs" id="photoThumbs">
-          <button type="button" class="thumb-btn active" data-src="photos/beach.jpg" aria-label="바다 사진">
-            <img src="photos/beach.jpg" alt="바다 사진">
-          </button>
-          <button type="button" class="thumb-btn" data-src="photos/photoism.jpg" aria-label="포토이즘 사진">
-            <img src="photos/photoism.jpg" alt="포토이즘 사진">
-          </button>
-          <button type="button" class="thumb-btn" data-src="photos/wedding.jpg" aria-label="결혼식 사진">
-            <img src="photos/wedding.jpg" alt="결혼식 사진">
-          </button>
+        <div class="hero-right">
+          <button type="button" class="lock-btn" id="lockNowBtn">🔒 잠그기</button>
+          <div class="photo-thumbs" id="photoThumbs">
+            <button type="button" class="thumb-btn active" data-src="photos/beach.jpg" aria-label="바다 사진">
+              <img src="photos/beach.jpg" alt="바다 사진">
+            </button>
+            <button type="button" class="thumb-btn" data-src="photos/photoism.jpg" aria-label="포토이즘 사진">
+              <img src="photos/photoism.jpg" alt="포토이즘 사진">
+            </button>
+            <button type="button" class="thumb-btn" data-src="photos/wedding.jpg" aria-label="결혼식 사진">
+              <img src="photos/wedding.jpg" alt="결혼식 사진">
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -716,6 +810,8 @@
   const SUPABASE_URL = "https://jhlkacdddxirtvdjzqrv.supabase.co";
   const SUPABASE_KEY = "sb_publishable_8YZC1KgyFw-fJJo3--4VsQ_lv4V-iFt";
   const REST_ENDPOINT = `${SUPABASE_URL}/rest/v1/calendar_events`;
+  const AUTH_EMAIL = "couple@eric-calendar.local";
+  const SESSION_KEY = "couple_cal_session_v1";
 
   const WHO_LABEL = { both: "공동", me: "병웅", wife: "아내" };
   const WEEK_KO = ["일", "월", "화", "수", "목", "금", "토"];
@@ -723,6 +819,7 @@
   const now = new Date();
   const todayStr = fmtDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 
+  let session = loadSession();
   let viewYear = now.getFullYear();
   let viewMonth = now.getMonth() + 1;
   let selectedDate = todayStr;
@@ -731,6 +828,13 @@
   let formWho = "both";
   let pendingDeleteId = null;
   let allEvents = [];
+
+  const lockScreen = document.getElementById("lockScreen");
+  const mainWrap = document.getElementById("mainWrap");
+  const lockForm = document.getElementById("lockForm");
+  const pinInput = document.getElementById("pinInput");
+  const lockErr = document.getElementById("lockErr");
+  const unlockBtn = document.getElementById("unlockBtn");
 
   const heroImg = document.getElementById("heroImg");
   const monthTitle = document.getElementById("monthTitle");
@@ -750,6 +854,24 @@
     return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   }
 
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveSession(data) {
+    session = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: Date.now() + ((data.expires_in || 3600) - 60) * 1000
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+
   function showError(msg) {
     if (!msg) {
       errorBanner.classList.remove("show");
@@ -760,10 +882,59 @@
     errorBanner.classList.add("show");
   }
 
-  function headers(extra = {}) {
+  function showLocked(errMsg = "") {
+    session = null;
+    localStorage.removeItem(SESSION_KEY);
+    mainWrap.classList.add("hidden");
+    lockScreen.classList.remove("hidden");
+    lockErr.textContent = errMsg;
+    pinInput.value = "";
+  }
+
+  function showUnlocked() {
+    lockErr.textContent = "";
+    lockScreen.classList.add("hidden");
+    mainWrap.classList.remove("hidden");
+  }
+
+  async function signInWithPin(pin) {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ email: AUTH_EMAIL, password: pin })
+    });
+    if (!res.ok) {
+      throw new Error("INVALID_PIN");
+    }
+    const data = await res.json();
+    saveSession(data);
+  }
+
+  async function ensureToken() {
+    if (!session || !session.refresh_token) throw new Error("NO_SESSION");
+    if (Date.now() < (session.expires_at || 0)) return session.access_token;
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    if (!res.ok) throw new Error("SESSION_EXPIRED");
+    const data = await res.json();
+    saveSession(data);
+    return session.access_token;
+  }
+
+  async function authHeaders(extra = {}) {
+    const token = await ensureToken();
     return {
       apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       ...extra
     };
@@ -772,26 +943,35 @@
   async function fetchEvents() {
     syncPill.textContent = "불러오는 중…";
     try {
-      const res = await fetch(`${REST_ENDPOINT}?select=*&order=time.asc,id.asc`, {
-        headers: headers()
-      });
+      const h = await authHeaders();
+      const res = await fetch(`${REST_ENDPOINT}?select=*&order=time.asc,id.asc`, { headers: h });
+      if (res.status === 401) {
+        showLocked("세션이 만료되었어요. 비밀번호를 다시 입력해 주세요.");
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rows = await res.json();
       allEvents = Array.isArray(rows) ? rows : [];
       allEvents.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
       showError("");
+      showUnlocked();
       syncPill.textContent = "실시간 동기화됨 ↻";
       render();
     } catch (err) {
+      if (err.message === "NO_SESSION" || err.message === "SESSION_EXPIRED") {
+        showLocked("");
+        return;
+      }
       syncPill.textContent = "연결 확인 필요 ↻";
       showError("일정을 불러오지 못했어요. 새로고침을 눌러 다시 시도해 주세요.");
     }
   }
 
   async function insertEvent(payload) {
+    const h = await authHeaders({ Prefer: "return=representation" });
     const res = await fetch(REST_ENDPOINT, {
       method: "POST",
-      headers: headers({ Prefer: "return=representation" }),
+      headers: h,
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -799,9 +979,10 @@
   }
 
   async function updateEvent(id, payload) {
+    const h = await authHeaders({ Prefer: "return=representation" });
     const res = await fetch(`${REST_ENDPOINT}?id=eq.${encodeURIComponent(id)}`, {
       method: "PATCH",
-      headers: headers({ Prefer: "return=representation" }),
+      headers: h,
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -809,9 +990,10 @@
   }
 
   async function deleteEvent(id) {
+    const h = await authHeaders();
     const res = await fetch(`${REST_ENDPOINT}?id=eq.${encodeURIComponent(id)}`, {
       method: "DELETE",
-      headers: headers()
+      headers: h
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   }
@@ -1032,7 +1214,26 @@
     renderDetail();
   }
 
-  // Cover photo switcher (saved per device)
+  lockForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const entered = pinInput.value.trim();
+    if (!entered) return;
+    unlockBtn.disabled = true;
+    lockErr.textContent = "";
+    try {
+      await signInWithPin(entered);
+      await fetchEvents();
+    } catch (_) {
+      showLocked("비밀번호가 맞지 않아요. 다시 확인해 주세요.");
+    } finally {
+      unlockBtn.disabled = false;
+    }
+  });
+
+  document.getElementById("lockNowBtn").addEventListener("click", () => {
+    showLocked("");
+  });
+
   const savedCover = localStorage.getItem("couple_cover_photo");
   if (savedCover) {
     const match = document.querySelector(`.thumb-btn[data-src="${CSS.escape(savedCover)}"]`);
@@ -1118,13 +1319,14 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "visible" && session) {
       fetchEvents();
     }
   });
 
-  render();
-  fetchEvents();
+  if (session && session.refresh_token) {
+    fetchEvents();
+  }
 })();
 </script>
 </body>
